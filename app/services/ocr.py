@@ -16,7 +16,12 @@ def _get_reader() -> easyocr.Reader:
     if _reader is None:
         settings = get_settings()
         languages = settings.ocr_languages.split(",")
-        _reader = easyocr.Reader(languages, gpu=False)
+        try:
+            _reader = easyocr.Reader(languages, gpu=True)
+            logger.info("OCR 使用 GPU 加速")
+        except Exception:
+            _reader = easyocr.Reader(languages, gpu=False)
+            logger.info("GPU 不可用，OCR 回退到 CPU")
     return _reader
 
 

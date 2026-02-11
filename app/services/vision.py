@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class VisionService:
-    """视觉内容描述服务（Anthropic Claude Vision）"""
+    """视觉内容描述服务（火山引擎豆包视觉模型，Responses API）"""
 
     async def describe(self, image_path: str) -> str:
         """描述图片内容，返回文字描述"""
@@ -25,28 +25,24 @@ class VisionService:
             with open(image_path, "rb") as f:
                 image_data = base64.standard_b64encode(f.read()).decode()
 
-            url = f"{settings.vision_api_base_url}/v1/messages"
+            image_url = f"data:{mime_type};base64,{image_data}"
+
+            url = f"{settings.vision_api_base_url}/responses"
             headers = {
-                "x-api-key": settings.vision_api_key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
+                "Authorization": f"Bearer {settings.vision_api_key}",
+                "Content-Type": "application/json",
             }
             payload = {
                 "model": settings.vision_model,
-                "max_tokens": 300,
-                "messages": [
+                "input": [
                     {
                         "role": "user",
                         "content": [
                             {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": mime_type,
-                                    "data": image_data,
-                                },
+                                "type": "input_image",
+                                "image_url": image_url,
                             },
-                            {"type": "text", "text": settings.vision_prompt},
+                            {"type": "input_text", "text": settings.vision_prompt},
                         ],
                     }
                 ],
@@ -57,7 +53,7 @@ class VisionService:
                 resp.raise_for_status()
 
             data = resp.json()
-            text = data["content"][0]["text"]
+            text = data["output"][0]["content"][0]["text"]
             logger.info("视觉描述完成: %s", image_path)
             return text
 

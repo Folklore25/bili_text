@@ -1,6 +1,6 @@
 # Bilibili 视频内容提取 API
 
-从 Bilibili 视频中提取语音转录（火山引擎 ASR）和画面内容（OCR / AI 视觉描述），返回结构化 JSON 或纯文本。
+从 Bilibili 视频中提取语音转录（火山引擎 ASR）和画面内容（OCR / 豆包视觉模型描述），返回结构化 JSON 或纯文本。
 
 ## 快速开始
 
@@ -50,7 +50,7 @@ docker run -d -p 8000:8000 --env-file .env bili-text
 |------|------|----------|
 | `VOLCENGINE_APP_ID` | 火山引擎应用 ID | 语音转录（`audio_transcription: true`） |
 | `VOLCENGINE_ACCESS_TOKEN` | 火山引擎访问令牌 | 语音转录 |
-| `VISION_API_KEY` | Anthropic API Key | 画面描述（`visual_analysis: "description"` 或 `"all"`） |
+| `VISION_API_KEY` | 火山引擎 ARK API Key | 画面描述（`visual_analysis: "description"` 或 `"all"`） |
 
 > 如果只使用 OCR 文字提取，不需要填任何 API 密钥。
 
@@ -66,12 +66,33 @@ docker run -d -p 8000:8000 --env-file .env bili-text
 | `OCR_LANGUAGES` | `ch_sim,en` | EasyOCR 识别语言 |
 | `OCR_CONFIDENCE_THRESHOLD` | `0.3` | OCR 置信度阈值，低于此值的结果被过滤 |
 | `SCENE_CHANGE_THRESHOLD` | `30.0` | 场景检测灵敏度（帧差分均值阈值，越小越敏感） |
-| `VISION_MODEL` | `claude-sonnet-4-5-20250929` | 视觉描述使用的模型 |
-| `VISION_API_BASE_URL` | `https://api.anthropic.com` | Vision API 地址（可替换为代理） |
+| `VISION_MODEL` | `doubao-seed-1-6-vision-250815` | 豆包视觉模型名称 |
+| `VISION_API_BASE_URL` | `https://ark.cn-beijing.volces.com/api/v3` | Vision API 地址 |
 | `VISION_PROMPT` | （中文描述提示词） | 发送给 Vision API 的提示词 |
 | `MAX_CONCURRENT_TASKS` | `3` | 最大并发处理任务数 |
 | `TASK_TTL_SECONDS` | `3600` | 已完成任务保留时间（秒），过期自动清理 |
 | `CORS_ORIGINS` | `*` | CORS 允许的来源，多个用逗号分隔 |
+
+### 火山引擎 API 密钥申请
+
+所有 API 服务均来自[火山引擎](https://www.volcengine.com/)，需先注册账号并完成实名认证。
+
+#### 语音识别（ASR）— 获取 `VOLCENGINE_APP_ID` 和 `VOLCENGINE_ACCESS_TOKEN`
+
+1. 打开[豆包语音控制台 - 应用管理](https://console.volcengine.com/speech/app)，首次进入需同意服务条款并开通服务
+2. 点击「创建应用」，填写应用名称，在「接入能力」中勾选「录音文件识别大模型 — 录音文件识别大模型极速版」
+3. 创建成功后，应用列表中的 `appkey` 即为 `VOLCENGINE_APP_ID`
+4. 点击应用进入详情，在「服务鉴权」区域复制 `Access Token` 即为 `VOLCENGINE_ACCESS_TOKEN`
+
+> 每个账号最多 10 个应用，创建后有免费试用额度。超出后按量计费 4.5 元/小时。
+
+#### 豆包视觉模型 — 获取 `ARK_API_KEY`
+
+1. 打开[火山方舟控制台](https://console.volcengine.com/ark)，首次进入需同意服务条款
+2. 左侧导航栏点击「API Key 管理」→「创建 API Key」，创建后立即复制保存（仅显示一次），即为 `ARK_API_KEY`
+3. 默认使用 `doubao-seed-1-6-vision-250815` 模型，可通过 `ARK_API_KEY` 环境变量切换其他视觉模型
+
+> 每个模型赠送 50 万 tokens 免费额度。
 
 ## API 接口
 
@@ -114,8 +135,8 @@ Content-Type: application/json
 |----|------|-----------|
 | `"ocr"` | 固定间隔截帧 + EasyOCR 文字提取 | 无 |
 | `"scene"` | 场景切换检测 + OCR 文字提取 | 无 |
-| `"description"` | 固定间隔截帧 + Claude Vision 画面描述 | `VISION_API_KEY` |
-| `"all"` | 固定间隔 + 场景检测合并截帧，同时执行 OCR 和 Vision 描述 | `VISION_API_KEY` |
+| `"description"` | 固定间隔截帧 + 豆包视觉模型画面描述 | `VISION_API_KEY` |
+| `"all"` | 固定间隔 + 场景检测合并截帧，同时执行 OCR 和视觉描述 | `VISION_API_KEY` |
 
 响应：
 
@@ -249,7 +270,7 @@ uv run python -m pytest tests/ -v
 uv run python -m pytest tests/test_pipeline.py -v
 ```
 
-所有外部依赖（yt-dlp、ffmpeg、火山引擎 ASR、EasyOCR、Anthropic API）均已 Mock，测试无需网络和 API 密钥。
+所有外部依赖（yt-dlp、ffmpeg、火山引擎 ASR、EasyOCR、豆包视觉模型 API）均已 Mock，测试无需网络和 API 密钥。
 
 ## 项目结构
 
@@ -270,7 +291,7 @@ bili_text/
 │       ├── video.py               # OpenCV 截帧 + 场景检测
 │       ├── transcription.py       # 火山引擎 ASR 语音转录
 │       ├── ocr.py                 # EasyOCR 文字识别
-│       ├── vision.py              # Anthropic Claude Vision 画面描述
+│       ├── vision.py              # 豆包视觉模型画面描述
 │       ├── formatter.py           # JSON / 纯文本格式化输出
 │       ├── task_store.py          # 内存任务存储（TTL 自动清理）
 │       └── pipeline.py            # 处理流水线（并发控制 + 模式分发）

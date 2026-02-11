@@ -12,7 +12,7 @@ def test_vision_service_exists():
 def test_describe_success():
     mock_resp = MagicMock()
     mock_resp.json.return_value = {
-        "content": [{"type": "text", "text": "画面中是一个教学PPT"}]
+        "output": [{"content": [{"type": "output_text", "text": "画面中是一个教学PPT"}]}]
     }
     mock_resp.raise_for_status = MagicMock()
 
@@ -23,8 +23,8 @@ def test_describe_success():
              patch("app.services.vision.base64") as mock_b64:
 
             mock_settings.return_value.vision_api_key = "test-key"
-            mock_settings.return_value.vision_model = "claude-sonnet-4-5-20250929"
-            mock_settings.return_value.vision_api_base_url = "https://api.anthropic.com"
+            mock_settings.return_value.vision_model = "doubao-seed-1-6-vision-250815"
+            mock_settings.return_value.vision_api_base_url = "https://ark.cn-beijing.volces.com/api/v3"
             mock_settings.return_value.vision_prompt = "描述画面"
 
             mock_b64.standard_b64encode.return_value.decode.return_value = "base64data"

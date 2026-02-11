@@ -47,7 +47,7 @@
 - [x] 场景检测单元测试 + Pipeline 场景模式测试
 
 ### Phase 7: 视觉内容描述
-- [x] VisionService（Anthropic Claude Vision API）
+- [x] VisionService（火山引擎豆包视觉模型 API）
 - [x] VisionError 自定义异常
 - [x] Pipeline 支持 `description` 模式（跳过 OCR，调用 Vision API）
 - [x] Formatter 支持 `scene_descriptions` 输出字段

@@ -19,9 +19,9 @@
 - 适用于：PPT 演示、教学视频、字幕提取
 
 ### 方案 B：视觉内容描述（已实现）
-- 使用 Anthropic Claude Vision API 描述画面内容
+- 使用火山引擎豆包视觉模型 API（OpenAI 兼容接口）描述画面内容
 - 图片 base64 编码发送，返回中文场景描述
-- 支持自定义 prompt、模型、API 地址
+- 支持自定义 prompt、endpoint ID、API 地址
 - Pipeline `description` 模式：跳过 OCR，仅生成描述
 - Pipeline `all` 模式：同时执行 OCR + 视觉描述
 

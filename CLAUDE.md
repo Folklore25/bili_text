@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-模块化 FastAPI 后端服务，从 Bilibili 视频中提取音频（火山引擎大模型 ASR）和画面（EasyOCR + Claude Vision）内容，返回结构化和纯文本两种格式。
+模块化 FastAPI 后端服务，从 Bilibili 视频中提取音频（火山引擎大模型 ASR）和画面（EasyOCR + 豆包视觉模型）内容，返回结构化和纯文本两种格式。
 
 ## 技术栈
 
@@ -12,7 +12,7 @@
 - **视频处理**: ffmpeg-python, opencv-python-headless
 - **音频转录**: 火山引擎大模型录音文件极速版 API
 - **OCR**: EasyOCR
-- **视觉描述**: Anthropic Claude Vision API
+- **视觉描述**: 火山引擎豆包视觉模型 API
 - **测试**: pytest
 
 ## 项目结构
@@ -42,7 +42,7 @@ bili_text/
 │       ├── audio.py            # 音频处理
 │       ├── video.py            # 画面处理
 │       ├── ocr.py              # OCR 服务
-│       ├── vision.py           # 视觉描述服务（Claude Vision）
+│       ├── vision.py           # 视觉描述服务（豆包视觉模型）
 │       ├── transcription.py    # 火山引擎 ASR 转录
 │       ├── formatter.py        # 格式化输出
 │       ├── task_store.py       # 内存任务存储（TTL 清理）

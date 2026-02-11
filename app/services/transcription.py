@@ -1,5 +1,6 @@
 import base64
 import logging
+import uuid
 
 import httpx
 
@@ -8,7 +9,7 @@ from app.core.exceptions import TranscriptionError
 
 logger = logging.getLogger(__name__)
 
-ASR_URL = "https://openspeech.bytedance.com/api/v3/sauc/bigmodel"
+ASR_URL = "https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash"
 
 
 class TranscriptionService:
@@ -29,13 +30,16 @@ class TranscriptionService:
             headers = {
                 "X-Api-App-Key": settings.volcengine_app_id,
                 "X-Api-Access-Key": settings.volcengine_access_token,
+                "X-Api-Resource-Id": "volc.bigasr.auc_turbo",
+                "X-Api-Request-Id": str(uuid.uuid4()),
+                "X-Api-Sequence": "-1",
                 "Content-Type": "application/json",
             }
 
             payload = {
-                "user": {"uid": "bili_text"},
-                "audio": {"data": audio_data, "format": "wav"},
-                "request": {"model_name": "bigmodel", "show_utterances": True},
+                "user": {"uid": settings.volcengine_app_id},
+                "audio": {"data": audio_data},
+                "request": {"model_name": "bigmodel"},
             }
 
             async with httpx.AsyncClient(timeout=300.0) as client:
@@ -43,6 +47,7 @@ class TranscriptionService:
                 resp.raise_for_status()
 
             data = resp.json()
+            logger.debug("ASR 响应: %s", data)
             utterances = data.get("result", {}).get("utterances", [])
 
             result = [

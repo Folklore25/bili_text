@@ -32,10 +32,10 @@ class Settings(BaseSettings):
     # 场景检测
     scene_change_threshold: float = 30.0
 
-    # 视觉描述 (Anthropic Claude Vision)
+    # 视觉描述 (火山引擎豆包视觉模型，Responses API)
     vision_api_key: str = ""
-    vision_model: str = "claude-sonnet-4-5-20250929"
-    vision_api_base_url: str = "https://api.anthropic.com"
+    vision_model: str = "doubao-seed-1-6-vision-250815"
+    vision_api_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
     vision_prompt: str = "请用中文简要描述这个视频画面的内容，包括场景、人物、文字等关键信息。"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
