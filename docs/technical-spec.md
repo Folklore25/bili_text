@@ -3,8 +3,8 @@
 ## 音频转录方案（已实现）
 
 使用火山引擎大模型录音文件极速版 API 进行语音转录：
-- 端点：`https://openspeech.bytedance.com/api/v3/sauc/bigmodel`
-- 认证：`X-Api-App-Key` + `X-Api-Access-Key`
+- 端点：`https://openspeech.bytedance.com/api/v3/auc/bigmodel/recognize/flash`
+- 认证：`X-Api-App-Key` + `X-Api-Access-Key` + `X-Api-Resource-Id`
 - 输入：base64 编码的 WAV 音频（16kHz 单声道）
 - 输出：带时间戳的 utterances 列表
 - 超时：300s
@@ -19,9 +19,9 @@
 - 适用于：PPT 演示、教学视频、字幕提取
 
 ### 方案 B：视觉内容描述（已实现）
-- 使用火山引擎豆包视觉模型 API（OpenAI 兼容接口）描述画面内容
+- 使用火山引擎豆包视觉模型 Responses API 描述画面内容
 - 图片 base64 编码发送，返回中文场景描述
-- 支持自定义 prompt、endpoint ID、API 地址
+- 支持自定义 prompt、模型名称、API 地址
 - Pipeline `description` 模式：跳过 OCR，仅生成描述
 - Pipeline `all` 模式：同时执行 OCR + 视觉描述
 
@@ -51,5 +51,6 @@
   - `TranscriptionError` — ASR API 失败
   - `FrameExtractionError` — cv2 失败
   - `OCRError` — EasyOCR 失败
+  - `VisionError` — 视觉描述 API 失败
 - Pipeline 统一捕获 `ServiceError`，记录具体异常类型
 - cv2 资源 try/finally 保证释放

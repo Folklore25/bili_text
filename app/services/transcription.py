@@ -47,7 +47,6 @@ class TranscriptionService:
                 resp.raise_for_status()
 
             data = resp.json()
-            logger.debug("ASR 响应: %s", data)
             utterances = data.get("result", {}).get("utterances", [])
 
             result = [
