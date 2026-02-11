@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bilibili 视频内容提取</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f5; color: #333; }
+    .container { max-width: 800px; margin: 0 auto; padding: 24px; }
+    h1 { text-align: center; margin: 24px 0; color: #00a1d6; }
+    .card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; outline: none; transition: border-color .2s; }
+    input:focus { border-color: #00a1d6; }
+    .row { display: flex; gap: 16px; margin-top: 12px; }
+    .row > div { flex: 1; }
+    select { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; background: #fff; }
+    .checkbox-row { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+    .checkbox-row input { width: 18px; height: 18px; }
+    button { display: block; width: 100%; padding: 12px; margin-top: 20px; background: #00a1d6; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background .2s; }
+    button:hover { background: #0090c0; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    .progress-wrap { display: none; }
+    .progress-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: #00a1d6; width: 0%; transition: width .3s; }
+    .status-text { font-size: 14px; color: #666; margin-top: 6px; }
+    .result-wrap { display: none; }
+    .tabs { display: flex; gap: 0; margin-bottom: 0; }
+    .tab { padding: 10px 20px; cursor: pointer; border: 1px solid #ddd; border-bottom: none; border-radius: 8px 8px 0 0; background: #f9f9f9; font-size: 14px; }
+    .tab.active { background: #fff; font-weight: 600; border-bottom: 1px solid #fff; margin-bottom: -1px; z-index: 1; }
+    .tab-content { border: 1px solid #ddd; border-radius: 0 8px 8px 8px; padding: 16px; background: #fff; min-height: 200px; max-height: 600px; overflow-y: auto; }
+    pre { white-space: pre-wrap; word-break: break-all; font-size: 13px; line-height: 1.6; }
+    .error { color: #e74c3c; font-weight: 600; }
+    .section-title { font-weight: 600; color: #00a1d6; margin: 16px 0 8px; font-size: 15px; }
+    .transcript-item, .visual-item, .desc-item { padding: 8px 12px; margin: 4px 0; background: #f9f9f9; border-radius: 6px; font-size: 14px; line-height: 1.5; }
+    .ts { color: #00a1d6; font-weight: 600; margin-right: 8px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Bilibili 视频内容提取</h1>
+
+  <div class="card">
+    <label for="url">视频链接</label>
+    <input type="text" id="url" placeholder="https://www.bilibili.com/video/BVxxxxxxx">
+
+    <div class="row">
+      <div>
+        <label for="visual_mode">画面分析模式</label>
+        <select id="visual_mode">
+          <option value="ocr">OCR 文字提取</option>
+          <option value="scene">场景检测</option>
+          <option value="description">AI 画面描述</option>
+          <option value="all">全部</option>
+        </select>
+      </div>
+      <div>
+        <label for="interval">截帧间隔 (秒)</label>
+        <input type="number" id="interval" value="2.0" min="0.5" step="0.5">
+      </div>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="audio" checked>
+      <label for="audio" style="margin:0;font-weight:normal;">启用语音转录</label>
+    </div>
+
+    <button id="submitBtn" onclick="submitTask()">开始分析</button>
+  </div>
+
+  <div class="card progress-wrap" id="progressCard">
+    <label>任务进度</label>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="status-text" id="statusText">等待中...</div>
+  </div>
+
+  <div class="card result-wrap" id="resultCard">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('rich')">可视化</div>
+      <div class="tab" onclick="switchTab('json')">JSON</div>
+      <div class="tab" onclick="switchTab('text')">纯文本</div>
+    </div>
+    <div class="tab-content" id="tabContent"></div>
+  </div>
+</div>
+
+<script>
+const API = '/api/v1/video';
+let currentTaskId = null;
+let pollTimer = null;
+let resultData = null;
+let textData = null;
+let currentTab = 'rich';
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+async function submitTask() {
+  const url = document.getElementById('url').value.trim();
+  if (!url) return alert('请输入视频链接');
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '提交中...';
+
+  document.getElementById('progressCard').style.display = 'block';
+  document.getElementById('resultCard').style.display = 'none';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('statusText').textContent = '正在提交任务...';
+
+  try {
+    const resp = await fetch(API + '/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url,
+        options: {
+          audio_transcription: document.getElementById('audio').checked,
+          visual_analysis: document.getElementById('visual_mode').value,
+          frame_interval: parseFloat(document.getElementById('interval').value) || 2.0,
+          language: 'zh',
+        }
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || '提交失败');
+
+    currentTaskId = data.task_id;
+    pollStatus();
+  } catch (e) {
+    document.getElementById('statusText').innerHTML = '<span class="error">' + e.message + '</span>';
+    btn.disabled = false;
+    btn.textContent = '开始分析';
+  }
+}
+
+async function pollStatus() {
+  if (!currentTaskId) return;
+  try {
+    const resp = await fetch(API + '/' + currentTaskId + '/status');
+    const data = await resp.json();
+
+    document.getElementById('progressFill').style.width = data.progress + '%';
+    document.getElementById('statusText').textContent = data.message + ' (' + data.progress + '%)';
+
+    if (data.status === 'completed') {
+      await fetchResult();
+      resetBtn();
+      return;
+    }
+    if (data.status === 'failed') {
+      document.getElementById('statusText').innerHTML = '<span class="error">失败: ' + (data.message || '未知错误') + '</span>';
+      resetBtn();
+      return;
+    }
+    pollTimer = setTimeout(pollStatus, 1500);
+  } catch (e) {
+    document.getElementById('statusText').innerHTML = '<span class="error">轮询失败: ' + e.message + '</span>';
+    resetBtn();
+  }
+}
+
+function resetBtn() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = false;
+  btn.textContent = '开始分析';
+}
+
+async function fetchResult() {
+  const [jsonResp, textResp] = await Promise.all([
+    fetch(API + '/' + currentTaskId + '/result?format=json'),
+    fetch(API + '/' + currentTaskId + '/result?format=text'),
+  ]);
+  resultData = await jsonResp.json();
+  textData = await textResp.text();
+
+  document.getElementById('resultCard').style.display = 'block';
+  renderTab();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['rich','json','text'][i] === tab);
+  });
+  renderTab();
+}
+
+function renderTab() {
+  const el = document.getElementById('tabContent');
+  if (currentTab === 'json') {
+    el.innerHTML = '<pre>' + JSON.stringify(resultData, null, 2) + '</pre>';
+  } else if (currentTab === 'text') {
+    el.innerHTML = '<pre>' + escHtml(textData) + '</pre>';
+  } else {
+    el.innerHTML = renderRich();
+  }
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderRich() {
+  let html = '';
+  const info = resultData.video_info || {};
+  html += '<div class="section-title">视频信息</div>';
+  html += '<div class="visual-item">' + escHtml(info.title || '未知') + ' | 时长 ' + fmt(info.duration || 0) + '</div>';
+
+  const transcript = resultData.audio_transcript || [];
+  if (transcript.length) {
+    html += '<div class="section-title">语音内容 (' + transcript.length + ')</div>';
+    for (const seg of transcript) {
+      html += '<div class="transcript-item"><span class="ts">[' + fmt(seg.start) + ']</span>' + escHtml(seg.text) + '</div>';
+    }
+  }
+
+  const visual = resultData.visual_content || [];
+  if (visual.length) {
+    html += '<div class="section-title">画面文字 (' + visual.length + ')</div>';
+    for (const item of visual) {
+      html += '<div class="visual-item"><span class="ts">[' + fmt(item.timestamp) + ']</span>' + escHtml(item.texts.join(' | ')) + '</div>';
+    }
+  }
+
+  const descs = resultData.scene_descriptions || [];
+  if (descs.length) {
+    html += '<div class="section-title">画面描述 (' + descs.length + ')</div>';
+    for (const d of descs) {
+      html += '<div class="desc-item"><span class="ts">[' + fmt(d.timestamp) + ']</span>' + escHtml(d.description) + '</div>';
+    }
+  }
+
+  if (!transcript.length && !visual.length && !descs.length) {
+    html += '<div style="color:#999;margin-top:12px;">暂无内容</div>';
+  }
+  return html;
+}
+</script>
+</body>
+</html>
